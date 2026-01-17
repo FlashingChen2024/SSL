@@ -310,19 +310,31 @@ export default defineComponent({
           type: "custom" as const,
           render: () => {
             return (
-              <DnsProviderSelect
-                type="dns"
-                path="provider_id"
-                value={param.value.provider_id}
-                valueType="value"
-                isAddMode={true}
-                {...{
-                  "onUpdate:value": (val: { value: string; type: string }) => {
-                    param.value.provider_id = val.value;
-                    param.value.provider = val.type;
-                  },
-                }}
-              />
+              <NFormItem label={(() => {
+                return (
+                  <NFlex vertical>
+                    <NText strong>验证方式</NText>
+                  </NFlex>
+                );
+              })()}>
+                <NFlex vertical>
+                  <NText style="color: #18a058; font-weight: 500;">
+                    ✓ HTTP-01 验证（已启用）
+                  </NText>
+                  <NText depth="3" style="font-size: 12px; margin-top: 4px;">
+                    当前使用 HTTP-01 验证方式，无需配置 DNS 提供商。
+                  </NText>
+                  <NText depth="3" style="font-size: 12px; margin-top: 4px;">
+                    • 确保域名解析到当前服务器
+                  </NText>
+                  <NText depth="3" style="font-size: 12px; margin-top: 4px;">
+                    • 服务器需可从公网访问（端口 {window.location.port || '35105'}）
+                  </NText>
+                  <NText depth="3" style="font-size: 12px; margin-top: 4px;">
+                    • 不支持通配符证书（如 *.example.com）
+                  </NText>
+                </NFlex>
+              </NFormItem>
             );
           },
         },

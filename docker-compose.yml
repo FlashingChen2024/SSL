@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  allinssl:
+    build:
+      context: .
+      dockerfile: Dockerfile.http01
+    image: allinssl:http01
+    container_name: allinssl
+    ports:
+      - "8888:8888"
+    environment:
+      # 时区设置
+      - TZ=Asia/Shanghai
+      # 用户配置（首次启动时使用，可后续在界面修改）
+      - ALLINSSL_USER=admin
+      - ALLINSSL_PWD=admin123456
+      - ALLINSSL_URL=allinssl
+      # 端口配置
+      - ALLINSSL_PORT=8888
+    volumes:
+      # 数据持久化
+      - ./data:/www/allinssl/data
+      # 日志目录（可选）
+      - ./logs:/www/allinssl/logs
+    restart: unless-stopped
+    networks:
+      - allinssl-network
+    # 健康检查
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8888/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # 日志配置
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 可选：Nginx 反向代理（如果需要使用标准端口）
+  nginx:
+    image: nginx:alpine
+    container_name: allinssl-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - allinssl
+    restart: unless-stopped
+    networks:
+      - allinssl-network
+    profiles:
+      - with-nginx
+
+networks:
+  allinssl-network:
+    driver: bridge
+
+volumes:
+  data:
+  logs:

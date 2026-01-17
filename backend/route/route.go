@@ -4,6 +4,7 @@ import (
 	"ALLinSSL/backend/app/api"
 	"ALLinSSL/backend/app/api/monitor"
 	"ALLinSSL/backend/app/api/private_ca"
+	"ALLinSSL/backend/internal/cert/apply/http01provider"
 	"ALLinSSL/backend/public"
 	"ALLinSSL/static"
 	"github.com/gin-gonic/gin"
@@ -13,6 +14,27 @@ import (
 )
 
 func Register(r *gin.Engine) {
+	// 注册 ACME HTTP-01 验证路由
+	// 路径：/.well-known/acme-challenge/*token
+	// 用于响应 ACME 协议的 HTTP-01 域名验证请求
+	provider := http01provider.GetGlobalProvider()
+	r.GET("/.well-known/acme-challenge/*token", func(c *gin.Context) {
+		// 调用 provider 的 Handler 方法处理验证请求
+		handler := provider.Handler()
+		handler(c.Writer, c.Request)
+	})
+
+	// API 代理：将 /api/* 重写为 /v1/*
+	// 用于兼容前端的开发环境 API 调用
+	r.Any("/api/*path", func(c *gin.Context) {
+		// 提取原始路径
+		originalPath := c.Param("path")
+		// 重写路径为 /v1/*
+		c.Request.URL.Path = "/v1/" + originalPath
+		// 继续处理请求
+		r.HandleContext(c)
+	})
+
 	v1 := r.Group("/v1")
 
 	login := v1.Group("/login")

@@ -3,48 +3,21 @@ package apply
 import (
 	"ALLinSSL/backend/internal/access"
 	"ALLinSSL/backend/internal/cert"
-	"ALLinSSL/backend/internal/cert/apply/lego/bt"
-	"ALLinSSL/backend/internal/cert/apply/lego/jdcloud"
-	"ALLinSSL/backend/internal/cert/apply/lego/webhook"
+	"ALLinSSL/backend/internal/cert/apply/http01provider"
 	"ALLinSSL/backend/public"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	azcorecloud "github.com/Azure/azure-sdk-for-go/sdk/azcore/cloud"
 	"github.com/go-acme/lego/v4/certcrypto"
 	"github.com/go-acme/lego/v4/certificate"
-	"github.com/go-acme/lego/v4/challenge"
-	"github.com/go-acme/lego/v4/challenge/dns01"
 	"github.com/go-acme/lego/v4/lego"
 	"github.com/go-acme/lego/v4/log"
-	"github.com/go-acme/lego/v4/providers/dns/alidns"
-	"github.com/go-acme/lego/v4/providers/dns/azuredns"
-	"github.com/go-acme/lego/v4/providers/dns/baiducloud"
-	"github.com/go-acme/lego/v4/providers/dns/bunny"
-	"github.com/go-acme/lego/v4/providers/dns/cloudflare"
-	"github.com/go-acme/lego/v4/providers/dns/cloudns"
-	"github.com/go-acme/lego/v4/providers/dns/constellix"
-	"github.com/go-acme/lego/v4/providers/dns/edgeone"
-	"github.com/go-acme/lego/v4/providers/dns/gcore"
-	"github.com/go-acme/lego/v4/providers/dns/godaddy"
-	"github.com/go-acme/lego/v4/providers/dns/huaweicloud"
-	"github.com/go-acme/lego/v4/providers/dns/namecheap"
-	"github.com/go-acme/lego/v4/providers/dns/namedotcom"
-	"github.com/go-acme/lego/v4/providers/dns/namesilo"
-	"github.com/go-acme/lego/v4/providers/dns/ns1"
-	"github.com/go-acme/lego/v4/providers/dns/rainyun"
-	"github.com/go-acme/lego/v4/providers/dns/route53"
-	"github.com/go-acme/lego/v4/providers/dns/spaceship"
-	"github.com/go-acme/lego/v4/providers/dns/tencentcloud"
-	"github.com/go-acme/lego/v4/providers/dns/volcengine"
-	"github.com/go-acme/lego/v4/providers/dns/westcn"
 	"github.com/go-acme/lego/v4/registration"
 )
 
@@ -75,177 +48,6 @@ func GetSqlite() (*public.Sqlite, error) {
 	}
 	s.TableName = "accounts"
 	return s, nil
-}
-
-func GetDNSProvider(providerName string, creds map[string]string, httpClient *http.Client, maxWait time.Duration) (challenge.Provider, error) {
-	switch providerName {
-	case "tencentcloud":
-		config := tencentcloud.NewDefaultConfig()
-		config.SecretID = creds["secret_id"]
-		config.SecretKey = creds["secret_key"]
-		config.PropagationTimeout = maxWait
-		return tencentcloud.NewDNSProviderConfig(config)
-	case "cloudflare":
-		config := cloudflare.NewDefaultConfig()
-		if creds["email"] == "" {
-			config.AuthToken = creds["api_key"]
-		} else {
-			config.AuthEmail = creds["email"]
-			config.AuthKey = creds["api_key"]
-		}
-		config.PropagationTimeout = maxWait
-		return cloudflare.NewDNSProviderConfig(config)
-	case "aliyun":
-		config := alidns.NewDefaultConfig()
-		config.APIKey = creds["access_key_id"]
-		config.SecretKey = creds["access_key_secret"]
-		config.PropagationTimeout = maxWait
-		return alidns.NewDNSProviderConfig(config)
-	case "huaweicloud":
-		config := huaweicloud.NewDefaultConfig()
-		config.AccessKeyID = creds["access_key"]
-		config.SecretAccessKey = creds["secret_key"]
-		// 不传会报错
-		config.Region = "cn-north-1"
-		config.PropagationTimeout = maxWait
-		return huaweicloud.NewDNSProviderConfig(config)
-	case "baidu":
-		config := baiducloud.NewDefaultConfig()
-		config.AccessKeyID = creds["access_key"]
-		config.SecretAccessKey = creds["secret_key"]
-		config.PropagationTimeout = maxWait
-		return baiducloud.NewDNSProviderConfig(config)
-	case "westcn":
-		config := westcn.NewDefaultConfig()
-		config.Username = creds["username"]
-		config.Password = creds["password"]
-		config.PropagationTimeout = maxWait
-		return westcn.NewDNSProviderConfig(config)
-	case "volcengine":
-		config := volcengine.NewDefaultConfig()
-		config.AccessKey = creds["access_key"]
-		config.SecretKey = creds["secret_key"]
-		config.PropagationTimeout = maxWait
-		return volcengine.NewDNSProviderConfig(config)
-	case "godaddy":
-		config := godaddy.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.APISecret = creds["api_secret"]
-		if httpClient != nil {
-			config.HTTPClient = httpClient
-		}
-		config.PropagationTimeout = maxWait
-		return godaddy.NewDNSProviderConfig(config)
-	case "namecheap":
-		config := namecheap.NewDefaultConfig()
-		config.APIUser = creds["api_user"]
-		config.APIKey = creds["api_key"]
-		config.PropagationTimeout = maxWait
-		return namecheap.NewDNSProviderConfig(config)
-	case "ns1":
-		config := ns1.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.PropagationTimeout = maxWait
-		return ns1.NewDNSProviderConfig(config)
-	case "cloudns":
-		config := cloudns.NewDefaultConfig()
-		config.AuthID = creds["auth_id"]
-		config.AuthPassword = creds["auth_password"]
-		config.PropagationTimeout = maxWait
-		return cloudns.NewDNSProviderConfig(config)
-	case "aws":
-		config := route53.NewDefaultConfig()
-		config.AccessKeyID = creds["access_key_id"]
-		config.SecretAccessKey = creds["secret_access_key"]
-		config.Region = creds["region"]
-		config.PropagationTimeout = maxWait
-		return route53.NewDNSProviderConfig(config)
-	case "azure":
-		config := azuredns.NewDefaultConfig()
-		config.TenantID = creds["tenant_id"]
-		config.ClientID = creds["client_id"]
-		config.ClientSecret = creds["client_secret"]
-		switch strings.ToLower(creds["environment"]) {
-		case "", "default", "public", "azurecloud":
-			config.Environment = azcorecloud.AzurePublic
-		case "china", "chinacloud", "azurechina", "azurechinacloud":
-			config.Environment = azcorecloud.AzureChina
-		case "usgovernment", "government", "azureusgovernment", "azuregovernment":
-			config.Environment = azcorecloud.AzureGovernment
-		default:
-			return nil, fmt.Errorf("不支持的 Azure 环境: %s", creds["environment"])
-		}
-		config.PropagationTimeout = maxWait
-		return azuredns.NewDNSProviderConfig(config)
-	case "namesilo":
-		config := namesilo.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.PropagationTimeout = maxWait
-		return namesilo.NewDNSProviderConfig(config)
-	case "namedotcom":
-		config := namedotcom.NewDefaultConfig()
-		config.Username = creds["username"]
-		config.APIToken = creds["api_token"]
-		config.PropagationTimeout = maxWait
-		return namedotcom.NewDNSProviderConfig(config)
-	case "bunny":
-		config := bunny.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.PropagationTimeout = maxWait
-		return bunny.NewDNSProviderConfig(config)
-	case "gcore":
-		config := gcore.NewDefaultConfig()
-		config.APIToken = creds["api_token"]
-		config.PropagationTimeout = maxWait
-		return gcore.NewDNSProviderConfig(config)
-	case "jdcloud":
-		config := jdcloud.NewDefaultConfig()
-		config.AccessKeyID = creds["access_key_id"]
-		config.AccessKeySecret = creds["secret_access_key"]
-		config.RegionId = "cn-north-1"
-		config.PropagationTimeout = maxWait
-		return jdcloud.NewDNSProviderConfig(config)
-	case "constellix":
-		config := constellix.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.SecretKey = creds["secret_key"]
-		config.PropagationTimeout = maxWait
-		return constellix.NewDNSProviderConfig(config)
-	case "webhook":
-		config := webhook.NewConfig(creds)
-		config.PropagationTimeout = maxWait
-		return webhook.NewDNSProviderConfig(config)
-	case "spaceship":
-		config := spaceship.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.APISecret = creds["api_secret"]
-		config.PropagationTimeout = maxWait
-		return spaceship.NewDNSProviderConfig(config)
-	case "rainyun":
-		config := rainyun.NewDefaultConfig()
-		config.APIKey = creds["api_key"]
-		config.PropagationTimeout = maxWait
-		return rainyun.NewDNSProviderConfig(config)
-	case "btdomain":
-		config := bt.NewDefaultConfig()
-		config.AccountID = creds["account_id"]
-		config.AccessKey = creds["access_key"]
-		config.SecretKey = creds["secret_key"]
-		if creds["base_url"] != "" {
-			config.BaseURL = creds["base_url"]
-		}
-		config.PropagationTimeout = maxWait
-		return bt.NewDNSProviderConfig(config)
-	case "edgeone":
-		config := edgeone.NewDefaultConfig()
-		config.SecretID = creds["secret_id"]
-		config.SecretKey = creds["secret_key"]
-		config.PropagationTimeout = maxWait
-		return edgeone.NewDNSProviderConfig(config)
-
-	default:
-		return nil, fmt.Errorf("不支持的 DNS Provider: %s", providerName)
-	}
 }
 
 func GetZeroSSLEabFromEmail(email string, httpClient *http.Client) (map[string]any, error) {
@@ -554,10 +356,12 @@ func Apply(cfg map[string]any, logger *public.Logger) (map[string]any, error) {
 	if !ok {
 		return nil, fmt.Errorf("参数错误：domains")
 	}
-	providerStr, ok := cfg["provider"].(string)
-	if !ok {
-		return nil, fmt.Errorf("参数错误：provider")
-	}
+	// HTTP-01 验证不需要 provider，但保留参数以兼容现有配置
+	_, _ = cfg["provider"]
+	// providerStr, ok := cfg["provider"].(string)
+	// if !ok {
+	// 	return nil, fmt.Errorf("参数错误：provider")
+	// }
 	endDay := 30
 	switch v := cfg["end_day"].(type) {
 	case float64:
@@ -609,144 +413,50 @@ func Apply(cfg map[string]any, logger *public.Logger) (map[string]any, error) {
 		ca = ""
 	}
 
-	var providerID string
-	switch v := cfg["provider_id"].(type) {
-	case float64:
-		providerID = strconv.Itoa(int(v))
-	case string:
-		providerID = v
-	default:
-		return nil, fmt.Errorf("参数错误：provider_id")
-	}
-	var NameServers []string
-	if cfg["name_server"] == nil {
-		NameServers = []string{
-			"8.8.8.8:53",
-			"1.1.1.1:53",
-		}
-	} else {
-		if nameServerStr, ok := cfg["name_server"].(string); ok {
-			NameServers = strings.Split(nameServerStr, ",")
-			for i := range NameServers {
-				NameServers[i] = strings.TrimSpace(NameServers[i])
-			}
-		} else {
-			return nil, fmt.Errorf("参数错误：name_server")
-		}
-	}
+	// HTTP-01 验证不需要以下参数，但保留以兼容现有配置
+	_, _ = cfg["provider_id"]
+	// var providerID string
+	// switch v := cfg["provider_id"].(type) {
+	// case float64:
+	// 	providerID = strconv.Itoa(int(v))
+	// case string:
+	// 	providerID = v
+	// default:
+	// 	return nil, fmt.Errorf("参数错误：provider_id")
+	// }
+	_, _ = cfg["name_server"]
+	// var NameServers []string
+	// if cfg["name_server"] == nil {
+	// 	NameServers = []string{
+	// 		"8.8.8.8:53",
+	// 		"1.1.1.1:53",
+	// 	}
+	// } else {
+	// 	if nameServerStr, ok := cfg["name_server"].(string); ok {
+	// 		NameServers = strings.Split(nameServerStr, ",")
+	// 		for i := range NameServers {
+	// 			NameServers[i] = strings.TrimSpace(NameServers[i])
+	// 		}
+	// 	} else {
+	// 		return nil, fmt.Errorf("参数错误：name_server")
+	// 	}
+	// }
 
-	var skipCheck bool
-	if cfg["skip_check"] == nil {
-		// 默认跳过预检查
-		skipCheck = false
-	} else {
-		switch v := cfg["skip_check"].(type) {
-		case int:
-			if v > 0 {
-				skipCheck = true
-			} else {
-				skipCheck = false
-			}
-		case float64:
-			if v > 0 {
-				skipCheck = true
-			} else {
-				skipCheck = false
-			}
-		case string:
-			if v == "true" || v == "1" {
-				skipCheck = true
-			} else {
-				skipCheck = false
-			}
-		case bool:
-			skipCheck = v
-		default:
-			return nil, fmt.Errorf("参数错误：skip_check")
-		}
-	}
-	var ignoreCheck bool
-	if cfg["ignore_check"] == nil {
-		// 默认不忽略预检查
-		ignoreCheck = false
-	} else {
-		switch v := cfg["ignore_check"].(type) {
-		case int:
-			if v > 0 {
-				ignoreCheck = true
-			} else {
-				ignoreCheck = false
-			}
-		case float64:
-			if v > 0 {
-				ignoreCheck = true
-			} else {
-				ignoreCheck = false
-			}
-		case string:
-			if v == "true" || v == "1" {
-				ignoreCheck = true
-			} else {
-				ignoreCheck = false
-			}
-		case bool:
-			ignoreCheck = v
-		default:
-			return nil, fmt.Errorf("参数错误：ignore_check")
-		}
-	}
-	var closeCname bool
-	if cfg["close_cname"] == nil {
-		// 默认开启CNAME跟随
-		closeCname = false
-	} else {
-		switch v := cfg["close_cname"].(type) {
-		case int:
-			if v > 0 {
-				closeCname = true
-			} else {
-				closeCname = false
-			}
-		case float64:
-			if v > 0 {
-				closeCname = true
-			} else {
-				closeCname = false
-			}
-		case string:
-			if v == "true" || v == "1" {
-				closeCname = true
-			} else {
-				closeCname = false
-			}
-		case bool:
-			closeCname = v
-		default:
-			return nil, fmt.Errorf("参数错误：close_cname")
-		}
-	}
-	var maxWait time.Duration
-	if cfg["max_wait"] == nil {
-		// 默认最大等待时间为2分钟
-		maxWait = 2 * time.Minute
-	} else {
-		switch v := cfg["max_wait"].(type) {
-		case int:
-			maxWait = time.Duration(v) * time.Second
-		case float64:
-			maxWait = time.Duration(v) * time.Second
-		case string:
-			maxWait = 2 * time.Minute // 默认值
-			if v != "" {
-				d, err := strconv.Atoi(v)
-				if err == nil {
-					maxWait = time.Duration(d) * time.Second
-				}
-			}
-		default:
-			maxWait = 2 * time.Minute
-		}
-	}
+	_, _ = cfg["skip_check"]
+	// var skipCheck bool
+	// ... skipCheck logic ...
+
+	_, _ = cfg["ignore_check"]
+	// var ignoreCheck bool
+	// ... ignoreCheck logic ...
+
+	_, _ = cfg["close_cname"]
+	// var closeCname bool
+	// ... closeCname logic ...
+
+	_, _ = cfg["max_wait"]
+	// var maxWait time.Duration
+	// ... maxWait logic ...
 
 	domainArr := strings.Split(domains, ",")
 	for i := range domainArr {
@@ -765,78 +475,22 @@ func Apply(cfg map[string]any, logger *public.Logger) (map[string]any, error) {
 		return certData, nil
 	}
 	logger.Debug("正在申请证书，域名: " + domains)
-	os.Setenv("LEGO_DISABLE_CNAME_SUPPORT", strconv.FormatBool(closeCname))
+	logger.Debug("使用 HTTP-01 验证方式申请证书")
 	// 创建 ACME 客户端
 	client, err := GetAcmeClient(email, algorithm, eabId, ca, httpClient, logger)
 	if err != nil {
 		return nil, err
 	}
-	// 获取 DNS 验证提供者
-	providerData, err := access.GetAccess(providerID)
+
+	// HTTP-01 验证
+	// 获取全局 HTTP-01 验证提供者
+	http01Provider := http01provider.GetGlobalProvider()
+	err = client.Challenge.SetHTTP01Provider(http01Provider)
 	if err != nil {
-		return nil, err
-	}
-	providerConfigStr, ok := providerData["config"].(string)
-	if !ok {
-		return nil, fmt.Errorf("api配置错误")
-	}
-	// 解析 JSON 配置
-	var providerConfig map[string]string
-	err = json.Unmarshal([]byte(providerConfigStr), &providerConfig)
-	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("设置 HTTP-01 验证提供者失败: %v", err)
 	}
 
-	// DNS 验证
-	provider, err := GetDNSProvider(providerStr, providerConfig, httpClient, maxWait)
-	if err != nil {
-		return nil, fmt.Errorf("创建 DNS provider 失败: %v", err)
-	}
-
-	if skipCheck {
-		// 跳过预检查
-		err = client.Challenge.SetDNS01Provider(provider,
-			dns01.WrapPreCheck(func(domain, fqdn, value string, check dns01.PreCheckFunc) (bool, error) {
-				return true, nil
-			}),
-		)
-	} else {
-		start := time.Now()
-		if ignoreCheck {
-			err = client.Challenge.SetDNS01Provider(provider,
-				dns01.AddRecursiveNameservers(NameServers),
-				dns01.WrapPreCheck(func(domain, fqdn, value string, check dns01.PreCheckFunc) (bool, error) {
-					ok, err := check(fqdn, value)
-					elapsed := time.Since(start)
-					if err != nil {
-						log.Printf("[WARN] DNS precheck error for %s: %v", fqdn, err)
-						if elapsed >= maxWait {
-							log.Printf("[WARN] Precheck error but forcing continue due to timeout for %s", fqdn)
-							return true, nil
-						}
-						return false, nil
-					}
-					if ok {
-						log.Printf("[OK] TXT record for %s is present.", fqdn)
-						return true, nil
-					}
-					if elapsed >= maxWait {
-						log.Printf("[WARN] TXT record for %s not found after %v, forcing continue.", fqdn, elapsed)
-						return true, nil
-					}
-					log.Printf("[INFO] TXT record for %s not yet found, waiting... elapsed %v", fqdn, elapsed)
-					return false, nil
-				}),
-			)
-		} else {
-			err = client.Challenge.SetDNS01Provider(provider,
-				dns01.AddRecursiveNameservers(NameServers),
-			)
-		}
-	}
-	if err != nil {
-		return nil, err
-	}
+	logger.Debug("HTTP-01 验证提供者已设置，ACME 服务器将访问 http://<domain>/.well-known/acme-challenge/<token> 进行验证")
 
 	// fmt.Println(strings.Split(domains, ","))
 	request := certificate.ObtainRequest{

@@ -96,65 +96,8 @@ export default defineConfig({
       // 	clearRemote: true,
       // },
     ]),
-    // 项目同步git
-    pluginProjectSyncGit({
-      gitProjects: [
-        // {
-        // 	repo: 'ssh://git@git.bt.cn:30001/wzz/allinssl.git',
-        // 	branch: '1.0.2',
-        // 	targetDir: 'allinssl-gitlab',
-        // 	discardChanges: true,
-        // },
-        {
-          repo: "https://github.com/allinssl/allinssl.git",
-          branch: "1.1.2",
-          targetDir: "allinssl-github",
-          discardChanges: true,
-        },
-      ],
-      localSync: [
-      {
-        source: "apps/allin-ssl/dist",
-        target: [
-          ".sync-git/allinssl-gitlab/static/build",
-          ".sync-git/allinssl-github/static/build",
-        ],
-        mode: "copy",
-        clearTarget: true,
-        exclude: ["node_modules", ".git"],
-      },
-      {
-        source: "/",
-        target: [
-          ".sync-git/allinssl-gitlab/frontend",
-          ".sync-git/allinssl-github/frontend",
-        ],
-        mode: "copy",
-        clearTarget: false,
-        excludeDirs: [
-          "node_modules",
-          "dist",
-          ".sync-git",
-          ".sync-log",
-          ".cursor",
-          ".devcontainer",
-          ".github",
-          ".git",
-          ".test",
-          ".vascode",
-          ".turbo",
-          "apps/cloud-control",
-          "apps/monorepo-docs",
-          "apps/naive-template",
-          "apps/vueFlow",
-          "apps/domain-management-backend",
-          "apps/domain-official",
-          "apps/node-spa-preview",
-          "apps/allin-ssl/public",
-        ],
-      },
-    ],
-    }),
+    // 项目同步git - 已禁用（开发环境不需要）
+    // pluginProjectSyncGit({...})
   ],
   resolve: {
     // 别名配置

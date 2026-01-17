@@ -1,0 +1,47 @@
+# Git
+.git
+.gitignore
+.github/
+
+# Documentation
+*.md
+!DEPLOY.md
+
+# Frontend build artifacts (will be embedded in Go binary)
+frontend/node_modules/
+frontend/.turbo/
+frontend/apps/*/dist/
+frontend/apps/*/node_modules/
+frontend/*/!.env
+
+# Development files
+.claude/
+.vscode/
+.idea/
+*.log
+
+# Test files
+*_test.go
+test/
+*.test
+
+# Data and runtime
+data/
+logs/
+*.db
+*.pid
+
+# Build artifacts
+allinssl
+*.exe
+*.dll
+*.so
+*.dylib
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.env.local
+.env.*.local
